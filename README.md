@@ -2,6 +2,10 @@
 
 從 UUP dump 建置客製化 Windows ISO。核心只提供流程與修改介面，功能以插件提供。
 
+> [!NOTE]
+> 這個專案是 vibe coding (主要由 AI 撰寫) 的產物，但每次改版都以 Hyper-V VM 實際安裝驗證 (方法見〈Development〉的〈VM 驗證〉)。
+> 最後一次 VM 驗證：Windows 11 26H2 組建 **26300.10253**，zh-TW Enterprise (2026-12-21)。
+
 ### 需求
 
 - Windows 10 / 11
@@ -38,7 +42,10 @@ Copy-Item Plugins\Kms\config.sample.psd1 Plugins\Kms\config.psd1
 
 執行 `Offline`、`Iso` 時機的插件，封裝成可開機 ISO（BIOS + UEFI）放到 `Output\`；來源 ISO 不會被修改，工作資料夾在結束後刪除。需以系統管理員身分執行
 
-不指定 ISO 時，輸入關鍵字搜尋或貼上 UUP dump 網址選擇組建；乾淨 ISO 快取在 `Work\Cache\`，沒有或設定已變更時才下載並轉換（約 10 GB，中斷後重新執行會續傳）
+不指定 ISO 時，輸入關鍵字搜尋或貼上 UUP dump 網址選擇組建；乾淨 ISO 快取在 `Work\Cache\`，沒有或設定已變更時才下載並轉換 (約 10 GB，中斷後重新執行會續傳)
+
+> [!WARNING]
+> 第一次建置某個組建很花時間：下載約 10 GB，再轉換成乾淨 ISO，實測約 1 小時 (下載約 2 分鐘、轉換約 50 分鐘，期間 Defender 會占用約一顆 CPU 核心)。之後同組建使用快取，只做客製化，約 5–15 分鐘。實際時間依網路與硬體而定，建置中不要重開機或刪除 `Work\`。
 
 ```powershell
 .\WinBuild.ps1 -Build
@@ -52,6 +59,25 @@ Copy-Item Plugins\Kms\config.sample.psd1 Plugins\Kms\config.psd1
 
 ```powershell
 .\WinBuild.ps1 -Download [-UupId <UUP dump 網址或組建 ID>]
+```
+
+#### 交給 AI 建置最新版本
+
+把下面整段貼給 AI coding agent (需能在這台電腦執行 PowerShell)，由它完成建置並回報 ISO 位置
+
+```text
+請在這個 repo (WinBuild) 建置最新版 Windows 11 的客製化 ISO，依序完成並回報每一步的結果：
+
+1. 先讀 README.md、settings.psd1、pipeline.psd1，了解建置流程與設定；不要修改 settings.psd1 與 pipeline.psd1，除非我要求。
+2. 檢查需求：PowerShell 7.4 以上 (pwsh)、Windows ADK 部署工具 (oscdimg.exe)、可用磁碟空間至少 40 GB。缺 ADK 時照 README〈需求〉的 winget 指令安裝。
+3. 若 Plugins\Kms\config.psd1 不存在，停下來問我 KMS 伺服器位址 (或是否要從 pipeline.psd1 拿掉 Kms)；不要自行填入任何第三方 KMS 伺服器。
+4. 執行 .\WinBuild.ps1 -Show，確認流程檢查沒有錯誤。
+5. 找最新組建：呼叫 https://api.uupdump.net/listid.php?search=windows%2011&sortByDate=1，挑最新、架構符合 settings.psd1 的 Arch、且不是 Server 的 Windows 11 組建；
+   再以 https://api.uupdump.net/listlangs.php?id=<組建 ID> 與 https://api.uupdump.net/listeditions.php?id=<組建 ID>&lang=<Language> 確認有 settings.psd1 的 Language 與 Edition。列出選定的組建名稱、ID，等我確認後再繼續。
+6. 以系統管理員身分執行 .\WinBuild.ps1 -Build -UupId <組建 ID>。目前不是系統管理員時，用 Start-Process pwsh -Verb RunAs 啟動並把輸出寫到記錄檔 (Start-Transcript)，等它結束再讀記錄。
+   第一次建置某個組建要下載約 10 GB 並轉換成乾淨 ISO，約 1 小時 (中斷後重新執行會續傳)；已有快取時約 5–15 分鐘。過程中不要重開機或刪除 Work\，也不要因為久沒輸出就中止。
+7. 建置完成後驗證 Output\ 最新的 ISO：掛載後執行 dism /Get-WimInfo /WimFile:<磁碟>:\sources\install.wim /Index:1，確認 Edition、Version、Languages 都不是 <undefined>，且與選定組建一致；確認後卸載 ISO。
+8. 回報：ISO 完整路徑、大小、組建版本、Edition、語言，以及過程中的警告或錯誤。失敗時附記錄檔中的錯誤訊息，不要自行修改程式繞過。
 ```
 
 #### 安裝後
@@ -116,3 +142,21 @@ Copy-Item Plugins\Kms\config.sample.psd1 Plugins\Kms\config.psd1
 ```powershell
 .\dev.ps1 -Lint
 ```
+
+#### VM 驗證
+
+自動測試涵蓋不到安裝程式與目標機實際執行，改版後以 Hyper-V VM 實際安裝驗證
+
+1. 建置後檢查產出 ISO：掛載後執行 `dism /Get-WimInfo /WimFile:<磁碟>:\sources\install.wim /Index:1`，Edition、Version、Languages 不能是 `<undefined>` (否則安裝程式會無法驗證產品金鑰)
+2. 建立 VM：Generation 2、Secure Boot 範本 `MicrosoftWindows`、vTPM、4 核心、動態記憶體 4–12 GB、100 GB 系統碟；另加一顆 20 GB 資料碟，事先在主機以 `Mount-VHD` 格式化為 NTFS、標籤 `Data` (DriveLetters 與 Winget 安裝位置都在首次登入判斷，資料碟要在登入前就存在)
+3. 開機順序 DVD → 系統碟，開機後約 1–2 秒內按任意鍵才會從 ISO 開機；安裝時選「我沒有產品金鑰」，安裝目標選系統碟
+4. 到 OOBE 還沒建立使用者時建立 checkpoint，之後可回復重測首次登入；OOBE 期間 Production checkpoint 會逾時，改用 Standard
+5. 建立本機帳號並登入，等待「WinBuild 首次登入設定全部完成」通知，期間不要關機
+6. 檢查 (PowerShell Direct 不接受空密碼，從主機收集資料時先替帳號設密碼)：
+   - `C:\ProgramData\WinBuild\Logs\winbuild.log`：Setup、PerUser、FirstLogon 各步驟完成；OOBE 暫時帳戶期間不執行首次登入步驟
+   - `C:\ProgramData\WinBuild\State\firstlogon.json` 為 `Completed`、`LastError` 為空，首次登入排程已移除
+   - 標籤 `Data` 的磁碟為 D 槽；KMS 啟用 (`LicenseStatus = 1`)
+   - Winget `Packages` 全部成功，支援指定位置的套件裝在 `D:\Program Files\<識別碼>`、`D:\Games\<識別碼>`
+   - 公用桌面有「安裝軟體」捷徑與清單；內建 App 與 `settings.psd1` 的 Apps 一致
+   - Tweaks 抽查登錄值、OneDrive 已移除、英文鍵盤與深色模式已套用
+7. 驗證通過後更新本文件開頭的「最後一次 VM 驗證」組建與日期
