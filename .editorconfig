@@ -1,0 +1,25 @@
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Windows PowerShell 5.1 讀取無 BOM 的檔案會以系統字碼頁解碼，中文會變亂碼
+[*.{ps1,psm1,psd1}]
+charset = utf-8-bom
+end_of_line = crlf
+
+# cmd.exe 不認得 BOM；LF 會讓 goto/call :label 跳錯位置
+[*.{cmd,bat}]
+charset = utf-8
+end_of_line = crlf
+
+[*.json]
+charset = utf-8
+end_of_line = crlf
+
+# Markdown 行尾兩個空白代表換行
+[*.md]
+trim_trailing_whitespace = false

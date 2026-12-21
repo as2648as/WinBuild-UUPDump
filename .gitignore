@@ -1,0 +1,12 @@
+# 建置暫存/下載內容 (每次建置產生，體積大且不應版控)
+Work/
+
+# 建置完成的 ISO 輸出
+Output/
+
+# 開發工具 (Restore-Tools.ps1 依 tools.psd1 下載)
+.tools/
+
+# 插件的個人設定 (由同資料夾的 config.sample.psd1 複製)
+Plugins/Kms/config.psd1
+
