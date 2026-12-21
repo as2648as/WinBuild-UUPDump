@@ -1,4 +1,4 @@
-# WinBuild
+# WinBuild-UUPDump
 
 從 UUP dump 建置客製化 Windows ISO。核心只提供流程與修改介面，功能以插件提供。
 
