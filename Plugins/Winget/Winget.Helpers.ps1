@@ -62,7 +62,8 @@ function Sync-WingetSource {
     }
 }
 
-# 套件的安裝位置：識別碼在 $Game 清單 (不分大小寫) 用 $GameRoot，否則用 $AppRoot，位置為「根目錄\識別碼」。
+# 套件的安裝位置：識別碼在 $Game 清單 (不分大小寫) 用 $GameRoot，否則用 $AppRoot，位置為「根目錄\資料夾名稱」。
+# 資料夾名稱取自 $FolderName (識別碼 = 名稱)，沒有設定的套件使用識別碼。
 # 根目錄留空或所在磁碟不存在時回傳 $null，由安裝程式決定位置。
 function Get-WingetInstallLocation {
     [CmdletBinding()]
@@ -71,7 +72,8 @@ function Get-WingetInstallLocation {
         [Parameter(Mandatory)][string]$Id,
         [string]$AppRoot,
         [string]$GameRoot,
-        [string[]]$Game
+        [string[]]$Game,
+        [hashtable]$FolderName
     )
 
     $root = $AppRoot
@@ -85,7 +87,9 @@ function Get-WingetInstallLocation {
     $root = $root.Trim()
     $drive = [IO.Path]::GetPathRoot($root)
     if (-not $drive -or -not (Test-Path -LiteralPath $drive -PathType Container)) { return $null }
-    Join-Path $root $Id
+    $folder = $Id
+    if ($FolderName -and -not [string]::IsNullOrWhiteSpace($FolderName[$Id])) { $folder = $FolderName[$Id].Trim() }
+    Join-Path $root $folder
 }
 
 # 啟動一個 winget 安裝程序但不等待，輸出寫入 $LogPath。$Location 為空時不指定安裝位置。
@@ -116,7 +120,7 @@ function Invoke-WingetInstallProcess {
     最多 $MaxParallel 個 winget 同時執行：下載同時進行，安裝程式由 winget 與 Windows Installer 自行排隊 (一次一個)。
     上限預設 16，讓清單一開始就全部下載，小套件先下載完就先排進安裝，不必等大套件下載。
     先以電腦範圍安裝，套件沒有電腦範圍安裝程式時改用預設範圍 (安裝位置不變)。失敗的套件 (找不到識別碼除外) 等其他安裝都結束後，不指定安裝位置單獨重試一次。
-    安裝位置見 Get-WingetInstallLocation：$Game 清單內的套件裝到 $GameRoot，其他裝到 $AppRoot。
+    安裝位置見 Get-WingetInstallLocation：$Game 清單內的套件裝到 $GameRoot，其他裝到 $AppRoot，資料夾名稱取自 $FolderName。
     多個 winget 在同一瞬間啟動時偶爾會立即以 0x8A150001 結束且沒有輸出，因此每次啟動間隔 $StaggerMilliseconds。
     $OnStatus 收到 (訊息, 等級)，用於顯示進度與寫入記錄。
 #>
@@ -130,6 +134,7 @@ function Install-WingetPackage {
         [string]$AppRoot,
         [string]$GameRoot,
         [string[]]$Game,
+        [hashtable]$FolderName,
         [scriptblock]$OnStatus = {},
         [int]$PollMilliseconds = 1000,
         [int]$StaggerMilliseconds = 3000
@@ -145,7 +150,7 @@ function Install-WingetPackage {
 
     $pending = [System.Collections.Generic.List[object]]::new()
     foreach ($item in $ids) {
-        $location = Get-WingetInstallLocation -Id $item -AppRoot $AppRoot -GameRoot $GameRoot -Game $Game
+        $location = Get-WingetInstallLocation -Id $item -AppRoot $AppRoot -GameRoot $GameRoot -Game $Game -FolderName $FolderName
         $pending.Add([PSCustomObject]@{ Id = $item; MachineScope = $true; Location = $location; Retried = $false; Process = $null })
     }
     $running = [System.Collections.Generic.List[object]]::new()
@@ -210,6 +215,7 @@ function Get-WingetListScript {
         [string]$AppRoot,
         [string]$GameRoot,
         [string[]]$Game,
+        [hashtable]$FolderName,
         [Parameter(Mandatory)][string]$InstallerPath
     )
 
@@ -225,9 +231,10 @@ function Get-WingetListScript {
     }
     $lines.Add(')')
     $lines.Add('')
-    $lines.Add('# 安裝位置：每個軟體裝到「根目錄\套件識別碼」資料夾，例如 D:\Program Files\Git.Git。')
+    $lines.Add('# 安裝位置：每個軟體裝到「根目錄\資料夾名稱」，例如 D:\Program Files\Git。')
     $lines.Add('#   - $AppRoot 是一般軟體的根目錄，$GameRoot 是 $Games 清單中遊戲的根目錄，改引號內的路徑即可。')
     $lines.Add('#   - 要把軟體裝到遊戲根目錄，在 $Games 加一行 ''套件識別碼''。')
+    $lines.Add('#   - $FolderNames 是各軟體的資料夾名稱 (''套件識別碼'' = ''資料夾名稱'')，沒有列出的軟體用套件識別碼當資料夾名稱。')
     $lines.Add('#   - 根目錄留空 ('''') 或所在磁碟不存在時，裝到軟體的預設位置。')
     $lines.Add('#   - 安裝失敗後的重試不指定位置，裝到預設位置。')
     $lines.Add("`$AppRoot = '$("$AppRoot".Trim() -replace "'", "''")'")
@@ -237,9 +244,16 @@ function Get-WingetListScript {
         if (-not [string]::IsNullOrWhiteSpace($item)) { $lines.Add("    '$($item.Trim() -replace "'", "''")'") }
     }
     $lines.Add(')')
+    $lines.Add('$FolderNames = @{')
+    if ($FolderName) {
+        foreach ($key in ($FolderName.Keys | Sort-Object)) {
+            $lines.Add("    '$($key -replace "'", "''")' = '$("$($FolderName[$key])".Trim() -replace "'", "''")'")
+        }
+    }
+    $lines.Add('}')
     $lines.Add('')
     $lines.Add('# 以下不需修改。')
-    $lines.Add("& '$($InstallerPath -replace "'", "''")' -Package `$Packages -AppRoot `$AppRoot -GameRoot `$GameRoot -Game `$Games -ListPath `$PSCommandPath")
+    $lines.Add("& '$($InstallerPath -replace "'", "''")' -Package `$Packages -AppRoot `$AppRoot -GameRoot `$GameRoot -Game `$Games -FolderName `$FolderNames -ListPath `$PSCommandPath")
     ($lines -join "`r`n") + "`r`n"
 }
 

@@ -18,7 +18,7 @@ if (Test-Path -LiteralPath $listPath -PathType Leaf) {
     Write-WinBuildLog -Source 'Winget' -Message "桌面已有 $listPath，保留不覆蓋"
 }
 else {
-    $text = Get-WingetListScript -Package $packages -AppRoot $Context.Config.AppRoot -GameRoot $Context.Config.GameRoot -Game $Context.Config.Games `
+    $text = Get-WingetListScript -Package $packages -AppRoot $Context.Config.AppRoot -GameRoot $Context.Config.GameRoot -Game $Context.Config.Games -FolderName $Context.Config.FolderNames `
         -InstallerPath (Join-Path $Context.PluginDir 'Install-DesktopPackage.ps1')
     # Windows PowerShell 5.1 需要 BOM 才能正確讀取中文。
     [IO.File]::WriteAllText($listPath, $text, (New-Object System.Text.UTF8Encoding $true))

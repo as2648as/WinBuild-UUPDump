@@ -1,11 +1,12 @@
 ﻿# 桌面「安裝軟體清單.ps1」呼叫的安裝程式：以系統管理員身分用 winget 同時安裝清單中的套件，顯示進度與結果。
 #Requires -Version 5.1
-# $AppRoot、$GameRoot、$Game 決定安裝位置 (見 Winget.Helpers.ps1 的 Get-WingetInstallLocation)；舊版清單沒有傳入時裝到預設位置。
+# $AppRoot、$GameRoot、$Game、$FolderName 決定安裝位置 (見 Winget.Helpers.ps1 的 Get-WingetInstallLocation)；舊版清單沒有傳入根目錄時裝到預設位置，沒有傳入 $FolderName 時以識別碼為資料夾名稱。
 param(
     [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Package,
     [string]$AppRoot,
     [string]$GameRoot,
     [string[]]$Game,
+    [hashtable]$FolderName,
     [Parameter(Mandatory)][string]$ListPath
 )
 
@@ -49,7 +50,7 @@ try {
     else {
         Write-DesktopStatus -Message "更新 winget 來源，準備同時安裝 $($packages.Count) 個套件..."
         Sync-WingetSource -Winget $winget
-        $results = @(Install-WingetPackage -Winget $winget -Id $packages -AppRoot $AppRoot -GameRoot $GameRoot -Game $Game -LogDirectory $logDirectory -OnStatus {
+        $results = @(Install-WingetPackage -Winget $winget -Id $packages -AppRoot $AppRoot -GameRoot $GameRoot -Game $Game -FolderName $FolderName -LogDirectory $logDirectory -OnStatus {
                 param($Message, $Level)
                 Write-DesktopStatus -Message $Message -Level $Level
             })

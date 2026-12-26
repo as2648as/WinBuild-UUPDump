@@ -47,6 +47,14 @@ Describe 'Winget Setup 時機' -Tag Target {
             Should-BeLikeString "*`$AppRoot = 'X:\Apps'*`$GameRoot = 'X:\Games'*`$Games = @(*'Valve.Steam'*)*"
     }
 
+    It '設定資料夾名稱_清單腳本預設帶入這些名稱' {
+        $context.Config.FolderNames = @{ 'Git.Git' = 'Git' }
+
+        & $setupPath -Context $context
+
+        Get-Content -LiteralPath $listPath -Raw -Encoding UTF8 | Should-BeLikeString "*'Git.Git' = 'Git'*"
+    }
+
     It '清單腳本已存在時保留使用者的修改' {
         Set-Content -LiteralPath $listPath -Value '# 使用者自訂' -Encoding UTF8
 

@@ -100,13 +100,15 @@ Copy-Item Plugins\Kms\config.sample.psd1 Plugins\Kms\config.psd1
 | `Personalization` | PerUser | 深色模式、工作列、檔案總管等個人化設定 |
 | `DriveLetters` | FirstLogon | 依磁碟區標籤指派代號（`config.psd1`） |
 | `Kms` | FirstLogon | 以 KMS 啟用 Windows (`config.psd1`，由 `config.sample.psd1` 複製後填入伺服器) |
-| `Winget` | Setup、FirstLogon | 首次登入安裝最新 winget 與 `Packages` (預設 PowerShell 7、Winhance、rtk、VC++ 2015+ 執行階段、Steam)；安裝期間在公用桌面放置「安裝軟體清單.ps1」(預設為 `DesktopPackages`) 與「安裝軟體」捷徑；兩者都依 `AppRoot`、`GameRoot`、`Games` 指定安裝位置 (`config.psd1`) |
+| `Winget` | Setup、FirstLogon | 首次登入安裝最新 winget 與 `Packages` (預設 PowerShell 7、Winhance、rtk、VC++ 2015+ 執行階段、Steam)；安裝期間在公用桌面放置「安裝軟體清單.ps1」(預設為 `DesktopPackages`) 與「安裝軟體」捷徑；兩者都依 `AppRoot`、`GameRoot`、`Games`、`FolderNames` 指定安裝位置 (`config.psd1`) |
 
 #### Winget 安裝位置
 
-- `Games` 內的套件 (識別碼不分大小寫) 裝到 `<GameRoot>\<識別碼>`，其他裝到 `<AppRoot>\<識別碼>`；預設 `AppRoot` 為 `D:\Program Files`、`GameRoot` 為 `D:\Games`、`Games` 為 Steam 與 osu!
+- `Games` 內的套件 (識別碼不分大小寫) 裝到 `<GameRoot>\<資料夾名稱>`，其他裝到 `<AppRoot>\<資料夾名稱>`；預設 `AppRoot` 為 `D:\Program Files`、`GameRoot` 為 `D:\Games`、`Games` 為 osu!
+- 資料夾名稱由 `FolderNames` (`識別碼 = 資料夾名稱`) 設定，預設為應用程式名稱，例如 `Git.Git` 裝到 `D:\Program Files\Git`；沒有列出的套件用識別碼
+- Steam 主程式裝到 `D:\Program Files\Steam`，與遊戲庫分開；重灌後在 Steam「設定 > 儲存空間」加入原有的遊戲庫 (例如 `D:\Games\Steam`)
 - 根目錄留空或所在磁碟不存在時不指定位置，裝到安裝程式的預設位置；安裝失敗後的重試也不指定位置
-- 桌面「安裝軟體清單.ps1」內的 `$AppRoot`、`$GameRoot`、`$Games` 預設來自 `config.psd1`，可直接修改
+- 桌面「安裝軟體清單.ps1」內的 `$AppRoot`、`$GameRoot`、`$Games`、`$FolderNames` 預設來自 `config.psd1`，可直接修改
 - 實際以 winget 的 `--location` 指定，只對支援指定位置的安裝程式有效
 
 #### 桌面「安裝軟體」
@@ -156,7 +158,7 @@ Copy-Item Plugins\Kms\config.sample.psd1 Plugins\Kms\config.psd1
    - `C:\ProgramData\WinBuild\Logs\winbuild.log`：Setup、PerUser、FirstLogon 各步驟完成；OOBE 暫時帳戶期間不執行首次登入步驟
    - `C:\ProgramData\WinBuild\State\firstlogon.json` 為 `Completed`、`LastError` 為空，首次登入排程已移除
    - 標籤 `Data` 的磁碟為 D 槽；KMS 啟用 (`LicenseStatus = 1`)
-   - Winget `Packages` 全部成功，支援指定位置的套件裝在 `D:\Program Files\<識別碼>`、`D:\Games\<識別碼>`
+   - Winget `Packages` 全部成功，支援指定位置的套件裝在 `D:\Program Files\<資料夾名稱>`、`D:\Games\<資料夾名稱>`
    - 公用桌面有「安裝軟體」捷徑與清單；內建 App 與 `settings.psd1` 的 Apps 一致
    - Tweaks 抽查登錄值、OneDrive 已移除、英文鍵盤與深色模式已套用
 7. 驗證通過後更新本文件開頭的「最後一次 VM 驗證」組建與日期

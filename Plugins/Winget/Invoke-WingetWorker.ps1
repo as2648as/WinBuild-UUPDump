@@ -130,7 +130,7 @@ try {
     }
 
     $Host.UI.RawUI.WindowTitle = "WinBuild 首次登入設定：安裝軟體中 ($($packages.Count) 個)，請勿關閉此視窗"
-    $packageResults = Install-WingetPackage -Winget $winget -Id $packages -AppRoot $config.AppRoot -GameRoot $config.GameRoot -Game $config.Games `
+    $packageResults = Install-WingetPackage -Winget $winget -Id $packages -AppRoot $config.AppRoot -GameRoot $config.GameRoot -Game $config.Games -FolderName $config.FolderNames `
         -LogDirectory (Join-Path $env:TEMP 'WinBuild-winget-logs') -OnStatus {
         param($Message, $Level)
         Write-WingetStatus -Message $Message -Level $Level

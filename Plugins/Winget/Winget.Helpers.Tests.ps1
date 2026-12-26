@@ -137,6 +137,12 @@ Describe 'winget 安裝位置' -Tag Target {
         Get-LocationArgument $script:WingetCalls[0] | Should-Be "$appRoot\Git.Git"
     }
 
+    It '設定資料夾名稱的套件_安裝到根目錄下的該名稱資料夾' {
+        Install-WingetPackage @installArgs -Id 'Git.Git' -FolderName @{ 'git.git' = 'Git' } | Out-Null
+
+        Get-LocationArgument $script:WingetCalls[0] | Should-Be "$appRoot\Git"
+    }
+
     It '根目錄所在磁碟不存在_不指定安裝位置' {
         $missingDrive = [char[]](90..65) | Where-Object { -not (Test-Path -LiteralPath "$($_):\") } | Select-Object -First 1
         $installArgs.AppRoot = "$($missingDrive):\Program Files"
@@ -184,7 +190,7 @@ Describe 'winget 安裝位置' -Tag Target {
 Describe '桌面安裝清單腳本' -Tag Target {
     BeforeEach {
         $installer = Join-Path $TestDrive 'installer.ps1'
-        Set-Content -LiteralPath $installer -Encoding UTF8 -Value 'param([string[]]$Package, [string]$ListPath, [string]$AppRoot, [string]$GameRoot, [string[]]$Game) $global:WingetListCall = @{ Package = $Package; ListPath = $ListPath; AppRoot = $AppRoot; GameRoot = $GameRoot; Game = $Game }'
+        Set-Content -LiteralPath $installer -Encoding UTF8 -Value 'param([string[]]$Package, [string]$ListPath, [string]$AppRoot, [string]$GameRoot, [string[]]$Game, [hashtable]$FolderName) $global:WingetListCall = @{ Package = $Package; ListPath = $ListPath; AppRoot = $AppRoot; GameRoot = $GameRoot; Game = $Game; FolderName = $FolderName }'
         $listPath = Join-Path $TestDrive '安裝軟體清單.ps1'
         $global:WingetListCall = $null
     }
@@ -219,6 +225,17 @@ Describe '桌面安裝清單腳本' -Tag Target {
         $global:WingetListCall.AppRoot | Should-Be 'E:\Apps'
         $global:WingetListCall.GameRoot | Should-Be ''
         @($global:WingetListCall.Game) | Should-BeCollection @('Valve.Steam', 'ppy.osu')
+    }
+
+    It '使用者修改清單腳本的資料夾名稱_安裝程式收到修改後的名稱' {
+        $text = Get-WingetListScript -Package 'Git.Git' -FolderName @{ 'Git.Git' = 'Git'; 'Example.Quote' = "It's" } -InstallerPath $installer
+        $text = $text.Replace("'Git.Git' = 'Git'", "'Git.Git' = 'Git for Windows'")
+        Set-Content -LiteralPath $listPath -Value $text -Encoding UTF8
+
+        & $listPath
+
+        $global:WingetListCall.FolderName['Git.Git'] | Should-Be 'Git for Windows'
+        $global:WingetListCall.FolderName['Example.Quote'] | Should-Be "It's"
     }
 
     It '清單腳本_說明安裝位置的改法與留空的意思' {
